@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#4fc3f7">
+<title>Flappy Color</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#4fc3f7;touch-action:manipulation}
+body{font-family:Arial,sans-serif}
+#game{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(#4fc3f7 0%,#b3e5fc 72%,#8bc34a 72%,#689f38 100%)}
+#sun{position:absolute;width:70px;height:70px;border-radius:50%;background:#fff176;top:9%;right:10%;box-shadow:0 0 25px rgba(255,255,255,.55)}
+.cloud{position:absolute;width:90px;height:30px;border-radius:25px;background:rgba(255,255,255,.82)}
+.cloud:before,.cloud:after{content:"";position:absolute;border-radius:50%;background:inherit}
+.cloud:before{width:40px;height:40px;left:12px;top:-18px}.cloud:after{width:48px;height:48px;right:10px;top:-25px}
+.pipe{position:absolute;width:68px;background:repeating-linear-gradient(90deg,#43a047 0 8px,#4caf50 8px 16px);border:4px solid #1b5e20;border-radius:7px;box-shadow:inset 7px 0 rgba(255,255,255,.2)}
+.cap{position:absolute;left:-7px;width:82px;height:27px;background:#66bb6a;border:4px solid #1b5e20;border-radius:6px}
+#bird{position:absolute;width:46px;height:34px;left:22%;top:40%;border-radius:55% 50% 48% 48%;background:linear-gradient(#ffeb3b,#ffc107);border:3px solid #8a5b00;box-shadow:inset -6px -6px rgba(255,152,0,.25)}
+#bird:before{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#111;right:9px;top:6px;box-shadow:2px 0 #fff}
+#bird:after{content:"";position:absolute;width:14px;height:11px;right:-12px;top:12px;background:#ff7043;border:2px solid #8a2500;border-radius:40% 70% 70% 40%}
+#score{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;color:white;font-size:64px;font-weight:900;text-shadow:0 4px 0 #0277bd}
+#panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.card{padding:22px}.card h1{margin:0;font-size:42px}.card p{font-size:20px;font-weight:bold}
+#ground{position:absolute;bottom:0;left:0;right:0;height:28%;background:repeating-linear-gradient(90deg,#8bc34a 0 18px,#9ccc65 18px 36px);border-top:7px solid #558b2f}
+</style>
+</head>
+<body>
+<div id="game">
+<div id="sun"></div>
+<div class="cloud" style="left:8%;top:19%"></div><div class="cloud" style="left:55%;top:34%;transform:scale(.65)"></div>
+<div id="ground"></div><div id="score">0</div><div id="bird"></div>
+<div id="panel"><div class="card"><h1>FLAPPY</h1><p>Tap anywhere to flap</p></div></div>
+</div>
+<script>
+const game=document.querySelector('#game'),bird=document.querySelector('#bird'),scoreEl=document.querySelector('#score'),panel=document.querySelector('#panel');
+let y,vy,pipes=[],score=0,running=false,last=0;
+const groundRatio=.72,gravity=1450,flap=-500,speed=175,gap=190;
+
+function clearGame(){pipes.forEach(p=>{p.a.remove();p.b.remove()});pipes=[]}
+function reset(){running=false;score=0;vy=0;y=innerHeight*.38;clearGame();bird.style.top=y+'px';scoreEl.textContent='0';panel.innerHTML='<div class="card"><h1>FLAPPY</h1><p>Tap anywhere to flap</p></div>';panel.style.display='flex'}
+function pipe(){
+ const h=game.clientHeight,ground=h*groundRatio,top=80+Math.random()*(ground-gap-180);
+ const a=document.createElement('div'),b=document.createElement('div');a.className=b.className='pipe';
+ a.style.height=top+'px';a.style.top='0';a.style.left=innerWidth+'px';
+ b.style.height=(ground-(top+gap))+'px';b.style.top=(top+gap)+'px';b.style.left=innerWidth+'px';
+ const ca=document.createElement('div'),cb=document.createElement('div');ca.className=cb.className='cap';ca.style.bottom='-3px';cb.style.top='-3px';a.append(ca);b.append(cb);game.append(a,b);
+ pipes.push({x:innerWidth,top,bottom:top+gap,a,b,scored:false});
+}
+function crash(){running=false;panel.innerHTML=`<div class="card"><h1>GAME OVER</h1><p>Score: ${score}<br><br>Tap to restart</p></div>`;panel.style.display='flex'}
+function loop(t){
+ if(!running)return;if(!last)last=t;const dt=Math.min((t-last)/1000,.03);last=t;
+ vy+=gravity*dt;y+=vy*dt;bird.style.top=y+'px';
+ if(!pipes.length||pipes[pipes.length-1].x<innerWidth-240)pipe();
+ const bx=innerWidth*.22,bw=46,bh=34,ground=game.clientHeight*groundRatio;
+ for(const p of pipes){
+  p.x-=speed*dt;p.a.style.left=p.b.style.left=p.x+'px';
+  if(!p.scored&&p.x+68<bx){p.scored=true;score++;scoreEl.textContent=score}
+  if(bx+bw>p.x&&bx<p.x+68&&(y<p.top||y+bh>p.bottom)){crash();return}
+ }
+ pipes.filter(p=>p.x+68<0).forEach(p=>{p.a.remove();p.b.remove()});pipes=pipes.filter(p=>p.x+68>=0);
+ if(y<0||y+bh>ground){crash();return}
+ requestAnimationFrame(loop);
+}
+game.addEventListener('pointerdown',e=>{e.preventDefault();if(!running){if(panel.textContent.includes('GAME OVER'))reset();panel.style.display='none';running=true;vy=flap;last=0;requestAnimationFrame(loop)}else vy=flap});
+reset();
+</script>
+</body>
+</html>
